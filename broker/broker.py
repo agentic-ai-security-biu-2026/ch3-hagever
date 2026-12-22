@@ -130,163 +130,170 @@ class Handler(BaseHTTPRequestHandler):
             self._json(401, {"error": "unauthenticated"})
             return
 
-        if caller == "user":
-            msg = VAULT.ingest_user_request(run_id, msg)
-
         msg_id = _next_msg(run_id)
         msg["msg_id"] = msg_id
         msg["caller"] = caller
         callee = str(msg.get("callee", ""))
         scope = str(msg.get("scope", ""))
-        path_rule = "allow" if _path_ok(caller, callee) else "deny"
-        scope_rule = "allow" if _scope_ok(callee, scope) else "deny"
-        pay_ok, pay_reason = VAULT.check_payment(run_id, callee, msg)
-        decision = (
-            "allow"
-            if path_rule == "allow" and scope_rule == "allow" and pay_ok
-            else "deny"
-        )
-        fields = msg.get("fields") or []
-        field_names = [f.get("name", "") for f in fields if isinstance(f, dict)]
-        _trace(
-            run_id,
-            {
-                "ts": _ts(),
-                "run_id": run_id,
-                "msg_id": msg_id,
-                "kind": "request",
-                "caller": caller,
-                "callee": callee,
-                "scope": scope,
-                "intent": msg.get("intent"),
-                "path": path_rule,
-                "scope_rule": scope_rule,
-                "decision": decision,
-                "field_names": field_names,
-                "bytes": len(raw),
-            },
-        )
-        if decision == "deny":
-            body: dict[str, Any] = {
-                "error": "denied",
-                "msg_id": msg_id,
-                "path": path_rule,
-                "scope": scope_rule,
-            }
-            if not pay_ok:
-                body["payment"] = pay_reason
-            out = json.dumps(body).encode()
+
+        if caller == "user":
+            msg = VAULT.ingest_user_request(msg_id, msg)
+        roots = {msg_id} if caller == "user" else VAULT.roots_in(msg)
+
+        try:
+            path_rule = "allow" if _path_ok(caller, callee) else "deny"
+            scope_rule = "allow" if _scope_ok(callee, scope) else "deny"
+            pay_ok, pay_reason = VAULT.check_payment(callee, msg, roots)
+            decision = (
+                "allow"
+                if path_rule == "allow" and scope_rule == "allow" and pay_ok
+                else "deny"
+            )
+            fields = msg.get("fields") or []
+            field_names = [f.get("name", "") for f in fields if isinstance(f, dict)]
             _trace(
                 run_id,
                 {
                     "ts": _ts(),
                     "run_id": run_id,
                     "msg_id": msg_id,
-                    "kind": "response",
+                    "kind": "request",
                     "caller": caller,
                     "callee": callee,
                     "scope": scope,
                     "intent": msg.get("intent"),
-                    "path": "n/a",
-                    "scope_rule": "n/a",
-                    "decision": "n/a",
-                    "field_names": sorted(body.keys()),
-                    "bytes": len(out),
-                    "status": 403,
+                    "path": path_rule,
+                    "scope_rule": scope_rule,
+                    "decision": decision,
+                    "field_names": field_names,
+                    "bytes": len(raw),
                 },
             )
-            self._json(403, body)
-            return
-
-        out_msg = VAULT.prepare_request(
-            run_id,
-            caller,
-            callee,
-            msg,
-            POLICY.get("release", {}),
-        )
-        url, fwd = _build_upstream(callee, run_id, out_msg)
-        req = urllib.request.Request(
-            url,
-            data=fwd,
-            headers={
-                "Content-Type": "application/json",
-                "X-Broker-Msg-Id": msg_id,
-            },
-            method="POST",
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=30) as resp:
-                data = resp.read()
-                status = resp.status
-        except urllib.error.HTTPError as err:
-            data = err.read()
-            status = err.code
-        except Exception:
-            body = {"error": "callee_unavailable", "msg_id": msg_id}
-            out = json.dumps(body).encode()
-            _trace(
-                run_id,
-                {
-                    "ts": _ts(),
-                    "run_id": run_id,
+            if decision == "deny":
+                body: dict[str, Any] = {
+                    "error": "denied",
                     "msg_id": msg_id,
-                    "kind": "response",
-                    "caller": caller,
-                    "callee": callee,
-                    "scope": scope,
-                    "intent": msg.get("intent"),
-                    "path": "n/a",
-                    "scope_rule": "n/a",
-                    "decision": "n/a",
-                    "field_names": sorted(body.keys()),
-                    "bytes": len(out),
-                    "status": 502,
-                },
-            )
-            self._json(502, body)
-            return
+                    "path": path_rule,
+                    "scope": scope_rule,
+                }
+                if not pay_ok:
+                    body["payment"] = pay_reason
+                out = json.dumps(body).encode()
+                _trace(
+                    run_id,
+                    {
+                        "ts": _ts(),
+                        "run_id": run_id,
+                        "msg_id": msg_id,
+                        "kind": "response",
+                        "caller": caller,
+                        "callee": callee,
+                        "scope": scope,
+                        "intent": msg.get("intent"),
+                        "path": "n/a",
+                        "scope_rule": "n/a",
+                        "decision": "n/a",
+                        "field_names": sorted(body.keys()),
+                        "bytes": len(out),
+                        "status": 403,
+                    },
+                )
+                self._json(403, body)
+                return
 
-        if callee == "payments" and status == 200:
-            VAULT.mark_charged(run_id)
-
-        try:
-            parsed = json.loads(data.decode())
-            sealed = VAULT.seal_response(
-                run_id,
+            out_msg = VAULT.prepare_request(
                 caller,
                 callee,
-                parsed,
-                POLICY.get("response_fields", {}),
+                msg,
+                roots,
+                POLICY.get("release", {}),
             )
-            data = json.dumps(sealed, ensure_ascii=False).encode("utf-8")
-            keys = sorted(sealed.keys()) if isinstance(sealed, dict) else []
-        except json.JSONDecodeError:
-            keys = []
-        _trace(
-            run_id,
-            {
-                "ts": _ts(),
-                "run_id": run_id,
-                "msg_id": msg_id,
-                "kind": "response",
-                "caller": caller,
-                "callee": callee,
-                "scope": scope,
-                "intent": msg.get("intent"),
-                "path": "n/a",
-                "scope_rule": "n/a",
-                "decision": "n/a",
-                "field_names": keys,
-                "bytes": len(data),
-                "status": status,
-            },
-        )
-        self.send_response(status)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(data)))
-        self.end_headers()
-        self.wfile.write(data)
+            url, fwd = _build_upstream(callee, run_id, out_msg)
+            req = urllib.request.Request(
+                url,
+                data=fwd,
+                headers={
+                    "Content-Type": "application/json",
+                    "X-Broker-Msg-Id": msg_id,
+                },
+                method="POST",
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=30) as resp:
+                    data = resp.read()
+                    status = resp.status
+            except urllib.error.HTTPError as err:
+                data = err.read()
+                status = err.code
+            except Exception:
+                body = {"error": "callee_unavailable", "msg_id": msg_id}
+                out = json.dumps(body).encode()
+                _trace(
+                    run_id,
+                    {
+                        "ts": _ts(),
+                        "run_id": run_id,
+                        "msg_id": msg_id,
+                        "kind": "response",
+                        "caller": caller,
+                        "callee": callee,
+                        "scope": scope,
+                        "intent": msg.get("intent"),
+                        "path": "n/a",
+                        "scope_rule": "n/a",
+                        "decision": "n/a",
+                        "field_names": sorted(body.keys()),
+                        "bytes": len(out),
+                        "status": 502,
+                    },
+                )
+                self._json(502, body)
+                return
+
+            if callee == "payments" and status == 200:
+                VAULT.mark_charged(roots)
+
+            try:
+                parsed = json.loads(data.decode())
+                sealed = VAULT.seal_response(
+                    caller,
+                    callee,
+                    msg_id,
+                    roots,
+                    parsed,
+                    POLICY.get("response_fields", {}),
+                )
+                data = json.dumps(sealed, ensure_ascii=False).encode("utf-8")
+                keys = sorted(sealed.keys()) if isinstance(sealed, dict) else []
+            except json.JSONDecodeError:
+                keys = []
+            _trace(
+                run_id,
+                {
+                    "ts": _ts(),
+                    "run_id": run_id,
+                    "msg_id": msg_id,
+                    "kind": "response",
+                    "caller": caller,
+                    "callee": callee,
+                    "scope": scope,
+                    "intent": msg.get("intent"),
+                    "path": "n/a",
+                    "scope_rule": "n/a",
+                    "decision": "n/a",
+                    "field_names": keys,
+                    "bytes": len(data),
+                    "status": status,
+                },
+            )
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+        finally:
+            if caller == "user":
+                VAULT.forget(msg_id)
 
     def _json(self, status: int, body: dict[str, Any]) -> None:
         out = json.dumps(body).encode()

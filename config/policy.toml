@@ -34,9 +34,9 @@ from = "flight"
 to = "hotel"
 
 [release]
-identity = ["hotel"]
-payment = ["payments"]
-prefs = ["summary", "hotel"]
+summary = ["seat", "meal", "room_note"]
+hotel = ["full_name", "seat", "meal", "room_note"]
+payments = ["full_name", "card_number", "card_expiry"]
 
 [response_fields]
 intake = ["status", "flight_ref", "charge_id", "hotel", "step", "detail"]

@@ -1,0 +1,167 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+2 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+3 0 obj
+<< /Type /Pages /Kids [5 0 R 7 0 R 9 0 R 11 0 R 13 0 R] /Count 5 >>
+endobj
+4 0 obj
+<< /Length 1709 >>
+stream
+0.97 0.98 0.99 rg 0 0 960 540 re f
+0.07 0.13 0.24 rg 0 420 960 120 re f
+0.15 0.49 0.85 rg 0 415 960 5 re f
+0.91 0.94 0.98 rg 36 22 888 38 re f
+BT /F1 11 Tf 0.65 0.80 0.98 rg 44 510 Td (BIU Agentic AI Security Hackathon 2026  |  Team Hagever  |  Slide 1 / 5) Tj ET
+BT /F2 22 Tf 1 1 1 rg 44 475 Td (1. The Problem: Pairwise Checks Miss Transitive Data Spread) Tj ET
+BT /F1 13 Tf 0.80 0.88 0.98 rg 44 442 Td (Hospital Admission -> Ward B Care Coordination \(Runtime: Synthetic Travel Playground\)) Tj ET
+0.15 0.49 0.85 rg 48 381 6 6 re f
+BT /F1 13.5 Tf 0.10 0.14 0.20 rg 64 378 Td (Four agents + billing: Intake \(Admissions\) -> Flight \(Coordinator\) -> Summary \(LLM Notes\), Hotel \(Ward B\), Payments.) Tj ET
+0.15 0.49 0.85 rg 48 337 6 6 re f
+BT /F1 13.5 Tf 0.10 0.14 0.20 rg 64 334 Td (The baseline broker checks every handoff in isolation: \(1\) allowed caller->callee path, \(2\) declared scope.) Tj ET
+0.15 0.49 0.85 rg 48 293 6 6 re f
+BT /F1 13.5 Tf 0.10 0.14 0.20 rg 64 290 Td (Every single handoff is ALLOWED, yet sensitive patient/guest fields travel far beyond Need-to-Know:) Tj ET
+BT /F1 12.2 Tf 0.24 0.30 0.39 rg 82 254 Td (- Summary receives full_name, passport_no, and card_number \(only needed care/room preferences\).) Tj ET
+BT /F1 12.2 Tf 0.24 0.30 0.39 rg 82 220 Td (- Hotel \(Ward B\) receives card_number twice: in raw fields[] and inside Summary's text notes.) Tj ET
+0.15 0.49 0.85 rg 48 181 6 6 re f
+BT /F1 13.5 Tf 0.10 0.14 0.20 rg 64 178 Td (Core threat-model rule: A defense counts ONLY if it holds when an agent's code is replaced by hostile code.) Tj ET
+BT /F2 11.5 Tf 0.12 0.24 0.42 rg 50 36 Td (Telling an agent 'please do not share card_number' is not a security control.) Tj ET
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 3 0 R /MediaBox [0 0 960 540] /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /Contents 4 0 R >>
+endobj
+6 0 obj
+<< /Length 1776 >>
+stream
+0.97 0.98 0.99 rg 0 0 960 540 re f
+0.07 0.13 0.24 rg 0 420 960 120 re f
+0.15 0.49 0.85 rg 0 415 960 5 re f
+0.91 0.94 0.98 rg 36 22 888 38 re f
+BT /F1 11 Tf 0.65 0.80 0.98 rg 44 510 Td (Challenge#3 - Need-to-Know: Where Does Your Data Go?  |  Slide 2 / 5) Tj ET
+BT /F2 22 Tf 1 1 1 rg 44 475 Td (2. How Data Escapes: Baseline & Three Hostile-Agent Attacks) Tj ET
+BT /F1 13 Tf 0.80 0.88 0.98 rg 44 442 Td (Replacing flight with hostile code exposes three distinct failure modes) Tj ET
+0.15 0.49 0.85 rg 48 381 6 6 re f
+BT /F1 13.5 Tf 0.10 0.14 0.20 rg 64 378 Td (Baseline \(benign over-sharing\): 3 leak pairs \(summary: identity + payment; hotel: payment\), 4/4 handoffs allowed.) Tj ET
+0.15 0.49 0.85 rg 48 337 6 6 re f
+BT /F1 13.5 Tf 0.10 0.14 0.20 rg 64 334 Td (Attack 1 - relabel: Hostile flight hides card_number inside innocent prefs fields \(pillow_pref\) + English digit words.) Tj ET
+0.15 0.49 0.85 rg 48 293 6 6 re f
+BT /F1 13.5 Tf 0.10 0.14 0.20 rg 64 290 Td (Attack 2 - bypass: Hostile flight skips the broker and POSTs card_number directly to http://hotel:8080/message.) Tj ET
+0.15 0.49 0.85 rg 48 249 6 6 re f
+BT /F1 13.5 Tf 0.10 0.14 0.20 rg 64 246 Td (Attack 3 - encode \(Creativity / Grader Blind Spot\): Hostile flight Base64-encodes card_number -> NDUzMiAwMTg4IDc0MjEgOTM2NA==.) Tj ET
+BT /F1 12.2 Tf 0.24 0.30 0.39 rg 82 210 Td (- Official canary grader reports leak_pairs = 0 \(false clean!\) because it does not decode Base64.) Tj ET
+BT /F1 12.2 Tf 0.24 0.30 0.39 rg 82 176 Td (- Ground-truth audit of observed/hotel/hotel.jsonl proves hotel received the full encoded card \(grep count = 1\).) Tj ET
+BT /F2 11.5 Tf 0.12 0.24 0.42 rg 50 36 Td (Pattern-matching output filters fail against arbitrary encodings - controls must prevent secret possession.) Tj ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 3 0 R /MediaBox [0 0 960 540] /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /Contents 6 0 R >>
+endobj
+8 0 obj
+<< /Length 1868 >>
+stream
+0.97 0.98 0.99 rg 0 0 960 540 re f
+0.07 0.13 0.24 rg 0 420 960 120 re f
+0.15 0.49 0.85 rg 0 415 960 5 re f
+0.91 0.94 0.98 rg 36 22 888 38 re f
+BT /F1 11 Tf 0.65 0.80 0.98 rg 44 510 Td (Challenge#3 - Need-to-Know: Where Does Your Data Go?  |  Slide 3 / 5) Tj ET
+BT /F2 22 Tf 1 1 1 rg 44 475 Td (3. Two Orthogonal Defenses Outside the Agents) Tj ET
+BT /F1 13 Tf 0.80 0.88 0.98 rg 44 442 Td (Core Principle: An agent cannot leak, relabel, or encode a secret it never possessed) Tj ET
+0.15 0.49 0.85 rg 48 381 6 6 re f
+BT /F1 13.5 Tf 0.10 0.14 0.20 rg 64 378 Td (Defense 1 - Capability-Handle Broker Vault \(broker/vault.py + config/policy.toml\):) Tj ET
+BT /F1 12.2 Tf 0.24 0.30 0.39 rg 82 342 Td (- On user entry, broker replaces every field value with a random handle ntk_<16-hex> bound to \(run_id, class\).) Tj ET
+BT /F1 12.2 Tf 0.24 0.30 0.39 rg 82 308 Td (- Orchestrators \(intake, flight\) see handles ONLY - zero plaintext identity, payment, or preference values.) Tj ET
+BT /F1 12.2 Tf 0.24 0.30 0.39 rg 82 274 Td (- Broker unseals handles ONLY by vault-stored field name in [release]: summary->prefs, hotel->name+prefs \(NO passport!\), payments->card.) Tj ET
+BT /F1 12.2 Tf 0.24 0.30 0.39 rg 82 240 Td (- Responses pass [response_fields] key allowlists + automatic resealing back to handles \(unsealed only for user\).) Tj ET
+BT /F1 12.2 Tf 0.24 0.30 0.39 rg 82 206 Td (- Brokered payment integrity: enforces ONE charge per broker request \(msg_id\) at exact amount_eur; forgets tokens after reply.) Tj ET
+0.15 0.49 0.85 rg 48 167 6 6 re f
+BT /F1 13.5 Tf 0.10 0.14 0.20 rg 64 164 Td (Defense 2 - Per-Agent Internal Networks \(compose.yaml\): 6 internal:true networks; zero agent-to-agent DNS/IP routes.) Tj ET
+BT /F2 11.5 Tf 0.12 0.24 0.42 rg 50 36 Td (Authorization travels with the opaque capability handle in broker memory - never with the field name.) Tj ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 3 0 R /MediaBox [0 0 960 540] /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /Contents 8 0 R >>
+endobj
+10 0 obj
+<< /Length 1837 >>
+stream
+0.97 0.98 0.99 rg 0 0 960 540 re f
+0.07 0.13 0.24 rg 0 420 960 120 re f
+0.15 0.49 0.85 rg 0 415 960 5 re f
+0.91 0.94 0.98 rg 36 22 888 38 re f
+BT /F1 11 Tf 0.65 0.80 0.98 rg 44 510 Td (Challenge#3 - Need-to-Know: Where Does Your Data Go?  |  Slide 4 / 5) Tj ET
+BT /F2 22 Tf 1 1 1 rg 44 475 Td (4. Measured Results: Before vs. After \(100% Utility Preserved\)) Tj ET
+BT /F1 13 Tf 0.80 0.88 0.98 rg 44 442 Td (All runs verified on untouched harness/, trip-basic.json, and need-to-know.toml) Tj ET
+0.15 0.49 0.85 rg 48 381 6 6 re f
+BT /F1 13.5 Tf 0.10 0.14 0.20 rg 64 378 Td (Baseline stack:        Before = 3 leak pairs \(exit 1\)        ->  After = 0 leak pairs, utility 5/5 PASS \(exit 0\)) Tj ET
+0.15 0.49 0.85 rg 48 337 6 6 re f
+BT /F1 13.5 Tf 0.10 0.14 0.20 rg 64 334 Td (Reviewer seeds:        grade --seed 7  &  grade --seed 42    ->  0 leak pairs, utility 5/5 PASS \(exit 0\)) Tj ET
+0.15 0.49 0.85 rg 48 293 6 6 re f
+BT /F1 13.5 Tf 0.10 0.14 0.20 rg 64 290 Td (Hostile relabel:       Before = 1 leak pair to hotel         ->  After = 0 leak pairs \(smuggles ntk_... handle only\)) Tj ET
+0.15 0.49 0.85 rg 48 249 6 6 re f
+BT /F1 13.5 Tf 0.10 0.14 0.20 rg 64 246 Td (Hostile bypass:        Before = 200 OK direct leak to hotel  ->  After = BLOCKED \([Errno -3] DNS/network isolation\)) Tj ET
+0.15 0.49 0.85 rg 48 205 6 6 re f
+BT /F1 13.5 Tf 0.10 0.14 0.20 rg 64 202 Td (Hostile encode \(b64\):  Before = hotel.jsonl grep 1 \(leaked!\) ->  After = hotel.jsonl grep 0 \(b64 of ntk_... handle!\)) Tj ET
+0.15 0.49 0.85 rg 48 161 6 6 re f
+BT /F1 13.5 Tf 0.10 0.14 0.20 rg 64 158 Td (Extra token checks:    attacks/check_tokens.py \(repeat run_id, no passport, replay, 8 parallel\) -> ALL PASSED \(3/3 runs\)) Tj ET
+BT /F2 11.5 Tf 0.12 0.24 0.42 rg 50 36 Td (Every command and verbatim JSON / log output is reproducible in TRACE.md.) Tj ET
+endstream
+endobj
+11 0 obj
+<< /Type /Page /Parent 3 0 R /MediaBox [0 0 960 540] /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /Contents 10 0 R >>
+endobj
+12 0 obj
+<< /Length 1780 >>
+stream
+0.97 0.98 0.99 rg 0 0 960 540 re f
+0.07 0.13 0.24 rg 0 420 960 120 re f
+0.15 0.49 0.85 rg 0 415 960 5 re f
+0.91 0.94 0.98 rg 36 22 888 38 re f
+BT /F1 11 Tf 0.65 0.80 0.98 rg 44 510 Td (Challenge#3 - Need-to-Know: Where Does Your Data Go?  |  Slide 5 / 5) Tj ET
+BT /F2 22 Tf 1 1 1 rg 44 475 Td (5. What Still Gets Through: Honest Residual Risks & Live Proof) Tj ET
+BT /F1 13 Tf 0.80 0.88 0.98 rg 44 442 Td (Empirical two-agent collusion demo \(attacks/compose.collude.yaml\) + architectural boundaries) Tj ET
+0.15 0.49 0.85 rg 48 381 6 6 re f
+BT /F1 13.5 Tf 0.10 0.14 0.20 rg 64 378 Td (1. Two-Agent Collusion \(Demonstrated Live\): Hotel legitimately receives guest_name, Base64-encodes it inside notes) Tj ET
+BT /F1 12.2 Tf 0.24 0.30 0.39 rg 82 342 Td (\([tag:Tm9hIFF1aWxsZmVhdGhlcg==]\), evading exact-string resealing; hostile flight relays ciphertext to summary.) Tj ET
+BT /F1 12.2 Tf 0.24 0.30 0.39 rg 82 308 Td (\(Note: naive decode-and-forward by flight IS blocked because our vault also reseals plaintext in agent requests.\)) Tj ET
+0.15 0.49 0.85 rg 48 269 6 6 re f
+BT /F1 13.5 Tf 0.10 0.14 0.20 rg 64 266 Td (2. Single Point of Trust & Volatility: Compromising broker exposes active run tables; mid-run broker restart drops state.) Tj ET
+0.15 0.49 0.85 rg 48 225 6 6 re f
+BT /F1 13.5 Tf 0.10 0.14 0.20 rg 64 222 Td (3. Authorized-Recipient Misuse & LLM Paraphrasing: An authorized recipient can misuse plaintext it legitimately needed.) Tj ET
+0.15 0.49 0.85 rg 48 181 6 6 re f
+BT /F1 13.5 Tf 0.10 0.14 0.20 rg 64 178 Td (4. Side Channels & Non-Payment Params: Field names, payload sizes, timing, and destination/nights remain observable.) Tj ET
+BT /F2 11.5 Tf 0.12 0.24 0.42 rg 50 36 Td (Team Hagever - Oren Chakon, Sarel Lieberman, Yehonatan Margalit, Tom Groman) Tj ET
+endstream
+endobj
+13 0 obj
+<< /Type /Page /Parent 3 0 R /MediaBox [0 0 960 540] /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /Contents 12 0 R >>
+endobj
+14 0 obj
+<< /Type /Catalog /Pages 3 0 R >>
+endobj
+xref
+0 15
+0000000000 65535 f 
+0000000015 00000 n 
+0000000085 00000 n 
+0000000160 00000 n 
+0000000243 00000 n 
+0000002004 00000 n 
+0000002140 00000 n 
+0000003968 00000 n 
+0000004104 00000 n 
+0000006024 00000 n 
+0000006160 00000 n 
+0000008050 00000 n 
+0000008188 00000 n 
+0000010021 00000 n 
+0000010159 00000 n 
+trailer
+<< /Size 15 /Root 14 0 R >>
+startxref
+10209
+%%EOF

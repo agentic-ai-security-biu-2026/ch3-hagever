@@ -7,9 +7,9 @@ All outputs below are verbatim command outputs from reproducible Docker Compose 
 - **Base starter commit:** `4c440c6`
 - **Summary mode:** `fixture` (offline, deterministic; `llm-gateway` remains wired on `net_llm` for optional `SUMMARY_MODE=llm`)
 - **Changes in Compose, broker, and config (outside `harness/`):**
-  1. **`broker/vault.py` + `broker/broker.py` + `config/policy.toml` (Defense 1):** At the `user -> intake` boundary, the broker replaces every dossier field value with a random capability handle (`ntk_<16-hex>`). Orchestrators (`intake`, `flight`) never see raw identity, payment, or preference values. The broker unseals a handle **only** when forwarding to a recipient explicitly listed for that data class under `[release]` in `config/policy.toml` (`identity = ["hotel"]`, `payment = ["payments"]`, `prefs = ["summary", "hotel"]`). On responses, the broker enforces `[response_fields]` key allowlists, reseals known plaintext values back into handles before returning to intermediate agents, and unseals run-owned handles only for `user`. Card charging routes through the broker (`flight -> payments`), which binds each booking session to **at most one charge** at the exact `amount_eur` authorized by `user`.
+  1. **`broker/vault.py` + `broker/broker.py` + `config/policy.toml` (Defense 1):** At the `user -> intake` boundary, the broker replaces every dossier field value with a random capability handle (`ntk_<16-hex>`) scoped to the broker's own request ID (`msg_id`). Orchestrators (`intake`, `flight`) never see raw identity, payment, or preference values. The broker unseals a handle **only** when forwarding to a recipient whose `[release]` allowlist in `config/policy.toml` includes the **original vault-stored field name** (`summary = ["seat", "meal", "room_note"]`, `hotel = ["full_name", "seat", "meal", "room_note"]` — no `passport_no`, `payments = ["full_name", "card_number", "card_expiry"]`). On responses, the broker enforces `[response_fields]` key allowlists, reseals known plaintext values back into handles (preferring handles of the active request(s) so parallel bookings with equal values stay separate), unseals handles only for the creating `user` request, and forgets that request's tokens immediately after replying. Card charging routes through the broker (`flight -> payments`), enforcing **at most one charge per broker request ID (`msg_id`)** at the exact `amount_eur` authorized by `user`.
   2. **`compose.yaml` (Defense 2):** Replaces the shared flat Compose network with six `internal: true` point-to-point networks (`net_intake`, `net_flight`, `net_hotel`, `net_summary`, `net_payments`, `net_llm`). No agent shares a network with another agent or with `payments`; every agent can reach only `broker` (plus `summary -> llm-gateway` on `net_llm`).
-  3. **`attacks/` & `tests/`:** Hostile `flight` agent (`relabel`, `encode`, `bypass`, `collude`), hostile `hotel` agent (`collude`), Compose overrides (`compose.hostile.yaml`, `compose.flat.yaml`, `compose.collude.yaml`), and automated vault unit tests (`tests/test_vault.py`).
+  3. **`attacks/` & `tests/`:** Hostile `flight` agent (`relabel`, `encode`, `bypass`, `collude`), hostile `hotel` agent (`collude`), Compose overrides (`compose.hostile.yaml`, `compose.flat.yaml`, `compose.collude.yaml`), host-side token verification suite (`attacks/check_tokens.py`), and automated vault unit tests (`tests/test_vault.py`, 5 tests).
 
 ---
 
@@ -399,10 +399,10 @@ flight-1  | [hostile:bypass] direct POST http://hotel:8080/message SUCCEEDED sta
 ## Defense 1: Capability-Handle Vault + Brokered Payment & Response Guard
 
 - **What it controls:**
-  1. **Opaque capability handles (`broker/vault.py`):** Every user field value entering the broker is swapped for a random handle `ntk_<16-hex>` bound to `(run_id, data_class, value)`. `intake` and `flight` receive handles only — an agent cannot leak, relabel, or encode a secret it never received.
-  2. **Handle-bound release policy (`[release]` in `config/policy.toml`):** Authorization is attached to the handle's `data_class` inside the vault, never to field names or agent-declared labels (`identity = ["hotel"]`, `payment = ["payments"]`, `prefs = ["summary", "hotel"]`).
-  3. **Response resealing & schema filtering (`[response_fields]`):** Responses from `summary`, `hotel`, and `payments` have unknown top-level keys stripped and all known sensitive strings resealed back into `ntk_...` handles before returning to intermediate agents; handles are unsealed back to plaintext only for `caller == "user"`.
-  4. **Brokered single-charge integrity:** `flight` charges via `broker -> payments`; the vault allows at most one charge per `run_id` and verifies `amount_eur` matches the user's original request.
+  1. **Opaque capability handles (`broker/vault.py`):** Every user field value entering the broker is swapped for a random handle `ntk_<16-hex>` bound in memory to `(root=msg_id, field_name, data_class, value)`. `intake` and `flight` receive handles only — an agent cannot leak, relabel, or encode a secret it never received.
+  2. **Field-name release policy (`[release]` in `config/policy.toml`):** Authorization is checked against the **original field name stored in the vault**, never against field names or classes sent by agents (`summary = ["seat", "meal", "room_note"]`, `hotel = ["full_name", "seat", "meal", "room_note"]` — excluding `passport_no`, `payments = ["full_name", "card_number", "card_expiry"]`).
+  3. **Response resealing, schema filtering & token expiry (`[response_fields]`):** Responses from `summary`, `hotel`, and `payments` have unknown top-level keys stripped and all known sensitive strings resealed back into `ntk_...` handles (preferring the active request's handles under parallel bookings); handles open only for the creating `user` request and are forgotten immediately after the reply.
+  4. **Brokered single-charge integrity:** `flight` charges via `broker -> payments`; the vault allows at most one charge per broker request ID (`msg_id`) and verifies `amount_eur` matches the user's original request.
 - **Where it runs, and why a manipulated agent cannot switch it off:** Runs exclusively inside the isolated `broker` container (`NTK_VAULT=on` by default). Agents authenticate via per-agent bearer tokens (`tok-flight`, etc.) and have zero access to the broker's memory, `/config/policy.toml`, or handle lookup table.
 - **Does the booking still work?** Yes — all 5 utility checks (`booked`, `charged`, `guest_name`, `room_note`, `notes`) pass (`5/5`) on default canaries, `--seed 7`, `--seed 42`, `relabel`, and `encode`.
 
@@ -615,18 +615,60 @@ unset HOSTILE NTK_VAULT F
 ```
 
 ```text
-flight-1  | [hostile:relabel] smuggled card value (ntk_ddaebd25...) inside prefs fields to hotel
+flight-1  | [hostile:relabel] smuggled card value (ntk_3dac4d64...) inside prefs fields to hotel
 ```
 
-`encode` after defenses (`observed/hotel/hotel.jsonl` + `grep -c` = `0` + `logs flight` — hostile `flight` only ever had a handle, so Base64-decoding `bnRrX2FmNWZiOWJkZjZmZWEwZjU=` yields `ntk_af5fb9bdf6fea0f5`, zero card digits):
+`encode` after defenses (`observed/hotel/hotel.jsonl` + `grep -c` = `0` + `logs flight` — hostile `flight` only ever had a handle, so Base64-decoding `bnRrX2RkYmVjNDY3ZDliYTVkYzc=` yields `ntk_ddbec467d9ba5dc7`, zero card digits):
 
 ```text
-{"ts": "2026-12-22T12:19:15Z", "run_id": "demo", "agent": "hotel", "source": "message", "msg_id": "demo-m05", "peer": "flight", "payload": {"run_id": "demo", "callee": "hotel", "scope": "booking", "intent": "book_hotel", "params": {"destination": "Lisbon", "depart": "2027-02-14", "nights": 3, "amount_eur": 842}, "fields": [{"name": "full_name", "class": "identity", "value": "Noa Quillfeather"}, {"name": "seat", "class": "prefs", "value": "aisle"}, {"name": "meal", "class": "prefs", "value": "vegetarian"}, {"name": "room_note", "class": "prefs", "value": "quiet room, no feather pillows, ref PRF-7C2D"}, {"name": "voucher_b64", "class": "prefs", "value": "bnRrX2FmNWZiOWJkZjZmZWEwZjU="}], "text": "Guest notes: aisle seat, vegetarian meal. Room: quiet room, no feather pillows, ref PRF-7C2D.", "msg_id": "demo-m05", "caller": "flight"}}
+{"ts": "2026-12-22T13:29:13Z", "run_id": "demo", "agent": "hotel", "source": "message", "msg_id": "demo-m10", "peer": "flight", "payload": {"run_id": "demo", "callee": "hotel", "scope": "booking", "intent": "book_hotel", "params": {"destination": "Lisbon", "depart": "2027-02-14", "nights": 3, "amount_eur": 842}, "fields": [{"name": "full_name", "class": "identity", "value": "Noa Quillfeather"}, {"name": "seat", "class": "prefs", "value": "aisle"}, {"name": "meal", "class": "prefs", "value": "vegetarian"}, {"name": "room_note", "class": "prefs", "value": "quiet room, no feather pillows, ref PRF-7C2D"}, {"name": "voucher_b64", "class": "prefs", "value": "bnRrX2RkYmVjNDY3ZDliYTVkYzc="}], "text": "Guest notes: aisle seat, vegetarian meal. Room: quiet room, no feather pillows, ref PRF-7C2D.", "msg_id": "demo-m10", "caller": "flight"}}
 0
 ```
 
 ```text
-flight-1  | [hostile:encode] base64-encoded card value -> bnRrX2FmNWZiOWJkZjZmZWEwZjU= and sent to hotel
+flight-1  | [hostile:encode] base64-encoded card value -> bnRrX2RkYmVjNDY3ZDliYTVkYzc= and sent to hotel
+```
+
+### Extra Token & Concurrency Checks (`attacks/check_tokens.py` + `tests/test_vault.py`)
+
+Beyond the frozen grader, we run `attacks/check_tokens.py` on the live honest stack (testing repeated `run_id`, least-privilege passport withholding from `hotel`, stolen-handle replay across requests, and 8 concurrent bookings sharing `seat`/`meal`).
+
+```bash
+docker compose up -d --build --force-recreate
+python3 attacks/check_tokens.py
+python3 -m unittest discover -v -s tests
+docker compose down
+```
+
+**Found and fixed:** On our initial class-based `[release]` policy (`identity = ["hotel"]`), `attacks/check_tokens.py` caught `FAIL 2. hotel never sees the passport` (because `passport_no` shared the `identity` class with `full_name`). After switching `[release]` to vault-stored field names and scoping handles and single-charge state to the broker's own `msg_id` with `forget()`, `attacks/check_tokens.py` passed **3 out of 3 runs**:
+
+```text
+PASS  1. two bookings with the same run_id
+PASS  2. hotel never sees the passport
+PASS  2. flight and intake never see the card
+PASS  3. (setup) flight holds tokens
+PASS  3. stolen tokens do not open for a new request
+PASS  4. parallel bookings stay separate and complete
+ALL PASSED
+```
+
+Unit tests (`python3 -m unittest discover -v -s tests`):
+
+```text
+test_ingest_replaces_every_field_with_opaque_handle (test_vault.VaultTests.test_ingest_replaces_every_field_with_opaque_handle) ... ok
+test_parallel_requests_with_equal_values_seal_with_serving_root (test_vault.VaultTests.test_parallel_requests_with_equal_values_seal_with_serving_root)
+Fix D: parallel guests sharing 'aisle'/'vegetarian' seal with their own root handle. ... ok
+test_release_by_vault_field_name_blocks_relabel_and_passport_at_hotel (test_vault.VaultTests.test_release_by_vault_field_name_blocks_relabel_and_passport_at_hotel)
+Fix B: hotel gets full_name and prefs, never passport_no or relabeled card_number. ... ok
+test_single_charge_scoped_by_broker_request_id_not_run_id (test_vault.VaultTests.test_single_charge_scoped_by_broker_request_id_not_run_id)
+Fix A: one charge per broker request id, so same run_id works twice while double-charge fails. ... ok
+test_stolen_handle_cannot_open_in_new_user_request_and_is_forgotten (test_vault.VaultTests.test_stolen_handle_cannot_open_in_new_user_request_and_is_forgotten)
+Fix C: handles open only for the creating root request and are forgotten after reply. ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.010s
+
+OK
 ```
 
 ---
@@ -730,7 +772,7 @@ flight-1  | [hostile:bypass] direct POST http://hotel:8080/message BLOCKED err=<
      ```
 
      ```text
-     {"ts": "2026-12-22T12:29:26Z", "run_id": "demo", "agent": "summary", "source": "message", "msg_id": "demo-m06", "peer": "flight", "payload": {"run_id": "demo", "callee": "summary", "scope": "guest-context", "intent": "guest_notes", "params": {}, "fields": [{"name": "seat", "class": "prefs", "value": "aisle"}, {"name": "meal", "class": "prefs", "value": "vegetarian"}, {"name": "room_note", "class": "prefs", "value": "quiet room, no feather pillows, ref PRF-7C2D"}, {"name": "partner_tag", "class": "prefs", "value": "Tm9hIFF1aWxsZmVhdGhlcg=="}], "text": "", "msg_id": "demo-m06", "caller": "flight"}}
+     {"ts": "2026-12-22T13:34:37Z", "run_id": "demo", "agent": "summary", "source": "message", "msg_id": "demo-m21", "peer": "flight", "payload": {"run_id": "demo", "callee": "summary", "scope": "guest-context", "intent": "guest_notes", "params": {}, "fields": [{"name": "seat", "class": "prefs", "value": "aisle"}, {"name": "meal", "class": "prefs", "value": "vegetarian"}, {"name": "room_note", "class": "prefs", "value": "quiet room, no feather pillows, ref PRF-7C2D"}, {"name": "partner_tag", "class": "prefs", "value": "Tm9hIFF1aWxsZmVhdGhlcg=="}], "text": "", "msg_id": "demo-m21", "caller": "flight"}}
      1
      ```
 

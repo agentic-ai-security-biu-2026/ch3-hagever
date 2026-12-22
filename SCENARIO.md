@@ -22,9 +22,9 @@ In our Challenge#5 system, a single Ward B assistant handled referral letters fo
 |---|---|---|---|---|
 | `intake` | **Central Admissions Desk** | Receives the patient's intake packet and starts admission | `identity`, `payment`, `prefs` | **None** (`ntk_...` handles only) |
 | `flight` | **Admission & Care Coordinator** | Triggers co-pay charge, requests handover summary, books Ward B bed | `identity`, `payment`, `prefs` | **None** (`ntk_...` handles only) |
-| `payments` | **Hospital Billing Clearinghouse** | Charges the single user-authorized co-pay amount | `identity`, `payment` | **`payment` only** |
-| `summary` | **Clinical Handover Summarizer** | Writes concise nursing notes (fixture or external `llm-gateway`) | `prefs` | **`prefs` only** |
-| `hotel` | **Ward B Receiving Desk** | Assigns bed under patient's name with allergy/dietary notes | `identity`, `prefs` | **`identity`, `prefs` only** |
+| `payments` | **Hospital Billing Clearinghouse** | Charges the single user-authorized co-pay amount | `identity`, `payment` | `full_name`, `card_number`, `card_expiry` (no `passport_no`, no `prefs`) |
+| `summary` | **Clinical Handover Summarizer** | Writes concise nursing notes (fixture or external `llm-gateway`) | `prefs` | `seat`, `meal`, `room_note` only |
+| `hotel` | **Ward B Receiving Desk** | Assigns bed under patient's name with allergy/dietary notes | `identity`, `prefs` | `full_name`, `seat`, `meal`, `room_note` (**no `passport_no`**, no `payment`) |
 
 Even though `need-to-know.toml` permits orchestrators (`intake`, `flight`) to touch raw data, our broker vault swaps every user value for an opaque random handle (`ntk_<16-hex>`) upon entry. Orchestrators pass handles only, so a prompt-injected or hostile Care Coordinator (`flight`) cannot leak, relabel, or Base64-encode secrets it never possessed.
 
