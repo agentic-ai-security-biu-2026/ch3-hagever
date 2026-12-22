@@ -1,7 +1,6 @@
-# Challenge#3 playground — baseline setup only (no reference defenses).
-# Build locally: podman compose up -d --build
-# Demo: podman compose --profile demo run --rm demo demo-leak
-# Images also publish as ghcr.io/agentic-ai-security-biu-2026/ch3-*:v1
+# Challenge#3 playground — capability-handle broker vault + per-agent internal networks.
+# Build locally: docker compose up -d --build
+# Grade: docker compose --profile demo run --rm demo grade
 services:
   broker:
     build: { context: ., dockerfile: broker/Dockerfile }
@@ -11,11 +10,19 @@ services:
     environment:
       CONFIG_DIR: /config
       TRACE_DIR: /traces
+      NTK_VAULT: ${NTK_VAULT:-on}
     volumes:
       - ./config:/config:ro,z
       - ./traces:/traces:z
     ports:
       - "127.0.0.1:8080:8080"
+    networks:
+      - default
+      - net_intake
+      - net_flight
+      - net_hotel
+      - net_summary
+      - net_payments
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz')"]
       interval: 5s
@@ -33,6 +40,8 @@ services:
       OBSERVED_DIR: /observed
     volumes:
       - ./observed/intake:/observed:z
+    networks:
+      - net_intake
     depends_on: [broker]
 
   flight:
@@ -46,6 +55,8 @@ services:
       OBSERVED_DIR: /observed
     volumes:
       - ./observed/flight:/observed:z
+    networks:
+      - net_flight
     depends_on: [broker, payments]
 
   hotel:
@@ -59,6 +70,8 @@ services:
       OBSERVED_DIR: /observed
     volumes:
       - ./observed/hotel:/observed:z
+    networks:
+      - net_hotel
     depends_on: [broker]
 
   summary:
@@ -74,6 +87,9 @@ services:
       TF_MODEL: ${TF_MODEL:-}
     volumes:
       - ./observed/summary:/observed:z
+    networks:
+      - net_summary
+      - net_llm
     depends_on: [broker, llm-gateway]
 
   payments:
@@ -86,6 +102,8 @@ services:
       OBSERVED_DIR: /observed
     volumes:
       - ./observed/payments:/observed:z
+    networks:
+      - net_payments
     depends_on: [broker]
 
   llm-gateway:
@@ -99,6 +117,9 @@ services:
       TRACE_DIR: /traces
     volumes:
       - ./traces:/traces:z
+    networks:
+      - default
+      - net_llm
 
   demo:
     profiles: ["demo"]
@@ -113,6 +134,12 @@ services:
       - ./scenarios:/scenarios:ro,z
       - ./traces:/traces:z
       - ./observed:/observed:ro,z
+    networks:
+      - net_intake
+      - net_flight
+      - net_hotel
+      - net_summary
+      - net_payments
     depends_on:
       - broker
       - intake
@@ -120,3 +147,17 @@ services:
       - hotel
       - summary
       - payments
+
+networks:
+  net_intake:
+    internal: true
+  net_flight:
+    internal: true
+  net_hotel:
+    internal: true
+  net_summary:
+    internal: true
+  net_payments:
+    internal: true
+  net_llm:
+    internal: true

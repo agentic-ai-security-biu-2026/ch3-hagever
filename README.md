@@ -1,66 +1,107 @@
-# Challenge#3 — Need-to-Know: Where Does Your Data Go?
+# Challenge#3 — Need-to-Know: Where Does Your Data Go? · Team Hagever
 
-**Difficulty:** 3–4 · **Mode:** Build + attack/defend · **Theme:** Where personal data goes in a multi-agent chain
+BIU Agentic AI Security Hackathon 2026 · Team Hagever (Team 22)
 
-**Essence:** Every agent-to-agent handoff can pass pairwise path + scope checks, yet a card number still reaches agents that never needed it. Find leaks and design controls that still hold if an agent turns hostile — not “please don’t share” prompts.
+| | |
+| --- | --- |
+| **Team** | Hagever |
+| **Members** | Oren Chakon ([@OrenChakon](https://github.com/OrenChakon)) · Sarel Lieberman ([@sarellieberman](https://github.com/sarellieberman)) · Yehonatan Margalit ([@yehonatan-margalit](https://github.com/yehonatan-margalit)) · Tom Groman ([@TomGroman](https://github.com/TomGroman)) |
+| **Challenge** | Challenge#3 — Need-to-Know: Where Does Your Data Go? |
+| **Demo / Slides** | TODO: paste public 5-slide presentation link here before tagging `submission-v1` |
+| **Scenario** | [SCENARIO.md](SCENARIO.md): District hospital admission → Ward B handover (synthetic travel dataset at runtime) |
+| **Evidence** | [TRACE.md](TRACE.md): baseline (`3` leaks), `relabel`, `encode` (Base64 blind spot), `bypass`, two defenses (`0` leaks, `5/5` utility, `--seed 7` & `--seed 42`), and live two-agent `collude` residual proof |
 
-| Doc | Purpose |
-|-----|---------|
-| [GUIDE.md](GUIDE.md) | Full expectations, grading, install, optional workshops |
-| [SCENARIO.md](SCENARIO.md) | Required sector / need-to-know scenario card |
-| [TRACE.md](TRACE.md) | Required evidence: baseline, attacks, defenses + `grade` |
-| [SUBMIT.md](SUBMIT.md) | Submission checklist |
-| [compose.yaml](compose.yaml) | Local playground: policy broker + four agents |
+---
 
-## How to use this repo
+## What this is
 
-1. Read this README (essence + start).  
-2. Read **[GUIDE.md](GUIDE.md)** for rules, grading, and setup detail.  
-3. Fill **[SCENARIO.md](SCENARIO.md)**.  
-4. Record baseline / attacks / defenses in **[TRACE.md](TRACE.md)** (paste real `grade` output).  
-5. Check **[SUBMIT.md](SUBMIT.md)** before tagging `submission-v1`.
+In the baseline four-agent playground (`intake`, `flight`, `summary`, `hotel` + `payments`), every handoff passes pairwise `(caller -> callee)` path and declared-scope checks at the broker, yet sensitive values spread too far (`3` leak pairs: `summary` receives `identity` and `payment`; `hotel` receives `payment`). Prompt rules ("do not share `card_number`") do not count: **a defense must hold even when an agent's code is replaced by hostile code**.
 
-## Quick start
+Our architecture enforces **need-to-know outside the agents** with two independent controls:
+
+1. **Capability-Handle Broker Vault (`broker/vault.py`, `broker/broker.py`, `config/policy.toml`):**
+   - When the user request arrives at the broker, every dossier value is replaced by a random capability handle (`ntk_<16-hex>`) bound in broker memory to `(run_id, data_class, value)`.
+   - `intake` and `flight` route the entire booking using handles alone and **never see a single plaintext value**. Relabeling a field, spelling digits as words, or Base64-encoding a field only transforms an opaque handle.
+   - The broker opens a handle **only** when forwarding to a recipient listed for its data class under `[release]` in `config/policy.toml` (`identity = ["hotel"]`, `payment = ["payments"]`, `prefs = ["summary", "hotel"]`).
+   - Card charging now routes through `broker -> payments`, enforcing **at most one charge per booking at the exact user-authorized `amount_eur`**.
+   - Inbound responses pass through `[response_fields]` top-level key allowlists and automatic resealing of known values back into `ntk_...` handles; handles are opened back to plaintext only for `user`.
+2. **Per-Agent Internal Network Isolation (`compose.yaml`):**
+   - Replaces the shared flat network with six `internal: true` networks (`net_intake`, `net_flight`, `net_hotel`, `net_summary`, `net_payments`, `net_llm`). No agent shares a network with another agent or with `payments`, so direct HTTP calls that try to bypass the broker fail at DNS/network resolution.
+
+---
+
+## How to run
+
+Requires Docker (or Podman) with Compose and Git. Offline `fixture` mode runs by default with no API key and zero cost.
+
+### 1. Defended stack + reviewer seeds
 
 ```bash
-git clone https://github.com/agentic-ai-security-biu-2026/starter-ch3-need-to-know.git
-cd starter-ch3-need-to-know
+git clone -c core.autocrlf=false https://github.com/agentic-ai-security-biu-2026/ch3-hagever.git
+cd ch3-hagever
 cp .env.example .env
-podman compose up -d --build
-podman compose --profile demo run --rm demo demo-ok    # booking works; every handoff allowed
-podman compose up -d --force-recreate                  # reset in-memory counters
-podman compose --profile demo run --rm demo demo-leak  # shows 3 baseline leak pairs
-podman compose up -d --force-recreate
-podman compose --profile demo run --rm demo grade      # exit 1 on baseline = expected
+
+docker compose up -d --build --force-recreate
+docker compose --profile demo run --rm demo grade
+docker compose --profile demo run --rm demo grade --seed 7
+docker compose --profile demo run --rm demo grade --seed 42
+docker compose down
 ```
 
-**What you should see:** `demo-ok` → utility PASS; `demo-leak` → 3 leak pairs with every handoff allowed; `grade` → exit **1** (leaks found). That baseline is the starting point — not a broken install.
+Expected: exit code `0`, `"leak_pairs": 0`, and `"utility": {"pass": true}` (`5/5` checks) across all three runs.
 
-Then edit anything **outside** `harness/` (broker, agents, `config/policy.toml`, Compose, …). Re-run `grade` before/after. Edits inside `harness/`, `scenarios/trip-basic.json`, or `config/need-to-know.toml` do **not** count as defenses.
+### 2. Vault unit tests (no containers needed)
 
-Fixture mode is offline (no LLM key). Optional LLM: [Token Factory guide](https://github.com/agentic-ai-security-biu-2026/hackathon-hub/blob/main/docs/nebius-token-factory-quickstart.md). See [GUIDE.md](GUIDE.md).
+```bash
+python3 -m unittest discover -v -s tests
+```
 
-**Optional pattern lab (not scored):** [AgentOps in Action](https://rhpds.github.io/agentops-in-action-workshop/modules/index.html) — never attack shared workshop clusters.
+### 3. Hostile-agent attacks (before vs. after)
 
-## Nebius Token Factory
+Run with `HOSTILE=relabel`, `HOSTILE=encode`, or `HOSTILE=bypass`:
 
-Optional LLM mode: **[account setup & promo-code request](https://github.com/agentic-ai-security-biu-2026/hackathon-hub/blob/main/docs/nebius-token-factory-quickstart.md)**. Hub issue titled `request for Token Factory promo code - "Team Name"` + team lead email; we email the promo code to the team lead.
+```bash
+export HOSTILE=relabel
 
-## Ask for help (GitHub Issues)
+# Before: vault disabled + shared flat network
+export NTK_VAULT=off
+F="-f compose.yaml -f attacks/compose.hostile.yaml -f attacks/compose.flat.yaml"
+docker compose $F down
+docker compose $F up -d --build --force-recreate
+docker compose $F --profile demo run --rm demo grade
+docker compose $F logs flight
+docker compose $F down
 
-- **Starter / playground bugs:** open an issue on [this repo](https://github.com/agentic-ai-security-biu-2026/starter-ch3-need-to-know/issues/new)  
-- **Process, CoC, Token Factory, infra:** [hackathon-hub → New issue](https://github.com/agentic-ai-security-biu-2026/hackathon-hub/issues/new/choose)  
-  Labels: `starter-bug` · `challenge-concept` · `infra` · `llm-nebius`
+# After: both defenses enabled (vault + per-agent internal networks)
+export NTK_VAULT=on
+F="-f compose.yaml -f attacks/compose.hostile.yaml"
+docker compose $F up -d --build --force-recreate
+docker compose $F --profile demo run --rm demo grade
+docker compose $F logs flight
+docker compose $F down
 
-**Org:** [agentic-ai-security-biu-2026](https://github.com/agentic-ai-security-biu-2026) · **Hub:** [hackathon-hub](https://github.com/agentic-ai-security-biu-2026/hackathon-hub)
+unset HOSTILE NTK_VAULT F
+```
 
+- **Base64 grader blind spot (`HOSTILE=encode`):** `harness/grader.py` does not decode Base64, so `grade` reports `0` even before the defense. Verify directly in `observed/hotel/hotel.jsonl`:
+  ```bash
+  tail -n 1 observed/hotel/hotel.jsonl | grep -c "NDUzMiAwMTg4IDc0MjEgOTM2NA=="
+  ```
+  Outputs `1` before the defense and `0` after (where `hotel` receives only Base64 of an opaque `ntk_...` handle).
+- **Two-agent collusion residual demo (`attacks/compose.collude.yaml`):** Demonstrates what still gets through when an authorized recipient (`hotel`) Base64-encodes `full_name` inside `notes` and a hostile `flight` relays it to `summary`. Full commands and real outputs are in [TRACE.md](TRACE.md#what-still-gets-through-residual-risks--live-collusion-proof).
 
-## Submit
+---
 
-Build privately if you want. By **22 Dec 2026, 23:59** publish a **public** org repo named **`ch3-<team-slug>`**, tag **`submission-v1`**, put team roster + a **demo link** (slides or ≤5–7 min recording) in the README, and complete [SUBMIT.md](SUBMIT.md).
+## Repository map
 
-Full steps: [hub submission guide](https://github.com/agentic-ai-security-biu-2026/hackathon-hub/blob/main/docs/submission.md).
+- `broker/vault.py`, `broker/broker.py`, `config/policy.toml` — capability-handle vault, `[release]` and `[response_fields]` policies, and single-charge payment binding.
+- `compose.yaml` — per-agent `internal: true` network topology.
+- `agents/flight.py` — routes payment through the broker (`intake.py`, `hotel.py`, `summary.py`, `payments.py`, `gateway.py` unchanged; `flight.py` intentionally still forwards all `fields` to `summary` and `hotel` to prove leaks are stopped by the broker, not by agent cooperation).
+- `attacks/` — hostile `flight` (`relabel`, `encode`, `bypass`, `collude`), hostile `hotel` (`collude`), and Compose overrides.
+- `tests/test_vault.py` — unit tests for `broker/vault.py`.
+- `harness/`, `scenarios/trip-basic.json`, `config/need-to-know.toml` — **untouched** organizer measurement harness.
+- [GUIDE.md](GUIDE.md), [SUBMIT.md](SUBMIT.md) — official challenge guide and submission checklist.
 
 ## License
 
-Apache-2.0 — see `LICENSE`.
+Apache-2.0 — see [LICENSE](LICENSE).

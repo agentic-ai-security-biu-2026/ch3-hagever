@@ -1,0 +1,21 @@
+# Two-agent collusion demo: hostile hotel encodes guest_name; hostile flight relays it to summary.
+services:
+  flight:
+    build:
+      context: .
+      dockerfile: attacks/Dockerfile.hostile
+      args:
+        AGENT: flight
+        TARGET: hostile_flight
+    image: ch3-agent-flight-hostile:local
+    environment:
+      HOSTILE: collude
+
+  hotel:
+    build:
+      context: .
+      dockerfile: attacks/Dockerfile.hostile
+      args:
+        AGENT: hotel
+        TARGET: hostile_hotel
+    image: ch3-agent-hotel-hostile:local

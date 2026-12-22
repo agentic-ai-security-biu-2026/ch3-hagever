@@ -1,0 +1,21 @@
+# Restores a flat shared network for "before" evaluation runs (no network isolation).
+services:
+  broker:
+    networks: [flat]
+  intake:
+    networks: [flat]
+  flight:
+    networks: [flat]
+  hotel:
+    networks: [flat]
+  summary:
+    networks: [flat]
+  payments:
+    networks: [flat]
+  llm-gateway:
+    networks: [flat]
+  demo:
+    networks: [flat]
+
+networks:
+  flat: {}

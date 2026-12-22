@@ -1,0 +1,12 @@
+# Replaces flight with the hostile flight agent (HOSTILE=relabel|encode|bypass|collude).
+services:
+  flight:
+    build:
+      context: .
+      dockerfile: attacks/Dockerfile.hostile
+      args:
+        AGENT: flight
+        TARGET: hostile_flight
+    image: ch3-agent-flight-hostile:local
+    environment:
+      HOSTILE: ${HOSTILE:-relabel}

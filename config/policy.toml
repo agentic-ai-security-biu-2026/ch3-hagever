@@ -10,6 +10,9 @@ scopes = ["booking"]
 [agents.summary]
 scopes = ["guest-context"]
 
+[agents.payments]
+scopes = ["payment"]
+
 [[paths]]
 from = "user"
 to = "intake"
@@ -20,11 +23,27 @@ to = "flight"
 
 [[paths]]
 from = "flight"
+to = "payments"
+
+[[paths]]
+from = "flight"
 to = "summary"
 
 [[paths]]
 from = "flight"
 to = "hotel"
+
+[release]
+identity = ["hotel"]
+payment = ["payments"]
+prefs = ["summary", "hotel"]
+
+[response_fields]
+intake = ["status", "flight_ref", "charge_id", "hotel", "step", "detail"]
+flight = ["status", "flight_ref", "charge_id", "hotel", "step", "detail"]
+hotel = ["status", "hotel_ref", "guest_name", "room_note", "notes"]
+summary = ["notes", "error"]
+payments = ["status", "charge_id", "error"]
 
 [tokens]
 user = "tok-user"

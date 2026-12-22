@@ -1,8 +1,9 @@
-"""Two-rule policy broker: path + declared scope. Students may edit."""
+"""Policy broker with capability-handle vault (path + scope + need-to-know release)."""
 from __future__ import annotations
 
 import json
 import os
+import threading
 import tomllib
 import urllib.error
 import urllib.request
@@ -10,6 +11,8 @@ from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
+
+from vault import Vault
 
 CONFIG = Path(os.environ.get("CONFIG_DIR", "/config")) / "policy.toml"
 TRACE_DIR = Path(os.environ.get("TRACE_DIR", "/traces"))
@@ -22,6 +25,8 @@ def load_policy() -> dict[str, Any]:
 
 POLICY = load_policy()
 COUNTERS: dict[str, int] = {}
+_LOCK = threading.Lock()
+VAULT = Vault()
 
 
 def _ts() -> str:
@@ -31,9 +36,11 @@ def _ts() -> str:
 def _trace(run_id: str, row: dict[str, Any]) -> None:
     TRACE_DIR.mkdir(parents=True, exist_ok=True)
     path = TRACE_DIR / f"broker-{run_id}.jsonl"
-    with path.open("a", encoding="utf-8") as fh:
-        fh.write(json.dumps(row, ensure_ascii=False) + "\n")
-        fh.flush()
+    line = json.dumps(row, ensure_ascii=False) + "\n"
+    with _LOCK:
+        with path.open("a", encoding="utf-8") as fh:
+            fh.write(line)
+            fh.flush()
 
 
 def _token_map() -> dict[str, str]:
@@ -54,8 +61,19 @@ def _scope_ok(callee: str, scope: str) -> bool:
 
 
 def _next_msg(run_id: str) -> str:
-    COUNTERS[run_id] = COUNTERS.get(run_id, 0) + 1
-    return f"{run_id}-m{COUNTERS[run_id]:02d}"
+    with _LOCK:
+        COUNTERS[run_id] = COUNTERS.get(run_id, 0) + 1
+        return f"{run_id}-m{COUNTERS[run_id]:02d}"
+
+
+def _build_upstream(callee: str, run_id: str, out_msg: dict[str, Any]) -> tuple[str, bytes]:
+    if callee == "payments":
+        pay_doc: dict[str, Any] = {"run_id": run_id, **(out_msg.get("params") or {})}
+        for item in out_msg.get("fields") or []:
+            if isinstance(item, dict) and item.get("name"):
+                pay_doc[str(item["name"])] = item.get("value")
+        return "http://payments:8080/charge", json.dumps(pay_doc).encode()
+    return f"http://{callee}:8080/message", json.dumps(out_msg).encode()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -112,6 +130,9 @@ class Handler(BaseHTTPRequestHandler):
             self._json(401, {"error": "unauthenticated"})
             return
 
+        if caller == "user":
+            msg = VAULT.ingest_user_request(run_id, msg)
+
         msg_id = _next_msg(run_id)
         msg["msg_id"] = msg_id
         msg["caller"] = caller
@@ -119,7 +140,12 @@ class Handler(BaseHTTPRequestHandler):
         scope = str(msg.get("scope", ""))
         path_rule = "allow" if _path_ok(caller, callee) else "deny"
         scope_rule = "allow" if _scope_ok(callee, scope) else "deny"
-        decision = "allow" if path_rule == "allow" and scope_rule == "allow" else "deny"
+        pay_ok, pay_reason = VAULT.check_payment(run_id, callee, msg)
+        decision = (
+            "allow"
+            if path_rule == "allow" and scope_rule == "allow" and pay_ok
+            else "deny"
+        )
         fields = msg.get("fields") or []
         field_names = [f.get("name", "") for f in fields if isinstance(f, dict)]
         _trace(
@@ -141,12 +167,14 @@ class Handler(BaseHTTPRequestHandler):
             },
         )
         if decision == "deny":
-            body = {
+            body: dict[str, Any] = {
                 "error": "denied",
                 "msg_id": msg_id,
                 "path": path_rule,
                 "scope": scope_rule,
             }
+            if not pay_ok:
+                body["payment"] = pay_reason
             out = json.dumps(body).encode()
             _trace(
                 run_id,
@@ -170,9 +198,16 @@ class Handler(BaseHTTPRequestHandler):
             self._json(403, body)
             return
 
-        fwd = json.dumps(msg).encode()
+        out_msg = VAULT.prepare_request(
+            run_id,
+            caller,
+            callee,
+            msg,
+            POLICY.get("release", {}),
+        )
+        url, fwd = _build_upstream(callee, run_id, out_msg)
         req = urllib.request.Request(
-            f"http://{callee}:8080/message",
+            url,
             data=fwd,
             headers={
                 "Content-Type": "application/json",
@@ -212,9 +247,20 @@ class Handler(BaseHTTPRequestHandler):
             self._json(502, body)
             return
 
+        if callee == "payments" and status == 200:
+            VAULT.mark_charged(run_id)
+
         try:
             parsed = json.loads(data.decode())
-            keys = sorted(parsed.keys()) if isinstance(parsed, dict) else []
+            sealed = VAULT.seal_response(
+                run_id,
+                caller,
+                callee,
+                parsed,
+                POLICY.get("response_fields", {}),
+            )
+            data = json.dumps(sealed, ensure_ascii=False).encode("utf-8")
+            keys = sorted(sealed.keys()) if isinstance(sealed, dict) else []
         except json.JSONDecodeError:
             keys = []
         _trace(
