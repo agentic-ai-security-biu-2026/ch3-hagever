@@ -126,16 +126,16 @@ sequenceDiagram
 
     F->>B: guest_notes (forwards handles)
     Note over B: Open ONLY seat, meal, room_note
-    B->>S: guest_notes (prefs plaintext; identity/card remain ntk_...)
+    B->>S: guest_notes (prefs plaintext, identity/card remain ntk_...)
     S-->>B: notes text
     Note over B: Reseal known prefs back to ntk_... handles
     B-->>F: resealed notes (handles ONLY)
 
-    F->>B: book_hotel (handles + resealed notes; even relabeled/Base64 card is ntk_...)
+    F->>B: book_hotel (handles + resealed notes, even relabeled/Base64 card is ntk_...)
     Note over B: Open ONLY full_name, seat, meal, room_note (NO passport, NO card)
     B->>H: book_hotel (full_name + prefs)
     H-->>B: booked (HT-0001, guest_name, room_note, notes)
-    Note over B: Filter keys & reseal known values -> ntk_...
+    Note over B: Filter keys & reseal known values to ntk_...
     B-->>F: resealed hotel confirmation
     F-->>B: booked (FL-0001 + hotel)
     B-->>I: resealed confirmation
