@@ -7,9 +7,35 @@ BIU Agentic AI Security Hackathon 2026 · Team Hagever (Team 22)
 | **Team** | Hagever |
 | **Members** | Tom Groman ([@TomGroman](https://github.com/TomGroman)) · Yehonatan Margalit ([@yehonatan-margalit](https://github.com/yehonatan-margalit)) · Oren Chakon ([@OrenChakon](https://github.com/OrenChakon)) · Sarel Lieberman ([@sarellieberman](https://github.com/sarellieberman)) · Natan Levin ([@Voodoo-999](https://github.com/Voodoo-999)) · Niv Dantes ([@Niv075](https://github.com/Niv075)) |
 | **Challenge** | Challenge#3 — Need-to-Know: Where Does Your Data Go? |
-| **Demo** | [Demo Video, 4:43 (1080p, captioned, silent)](ch3-hagever-demo.mp4) · [Slides, 5 minutes (PDF)](ch3-hagever-slides.pdf) |
+| **Demo** | [**▶ Watch Demo Video on Google Drive (04:43, 1080p, captioned)**](https://drive.google.com/file/d/1aYzVdy4RyUCvZ6mfm6L5hEgHPKL0GBF4/view?usp=sharing) · [Slides, 5 minutes (PDF)](ch3-hagever-slides.pdf) · [Download MP4](ch3-hagever-demo.mp4) |
 | **Scenario** | [SCENARIO.md](SCENARIO.md): District hospital admission → Ward B handover (synthetic travel dataset at runtime) |
 | **Evidence** | [TRACE.md](TRACE.md): baseline (`3` leaks), `relabel`, `encode` (Base64 blind spot), `bypass`, two defenses (`0` leaks, `5/5` utility, `--seed 7` & `--seed 42`), `attacks/check_tokens.py` (`ALL PASSED`), and live two-agent `collude` residual proof |
+
+---
+
+## Demo Video (04:43 · 1080p · Silent with Captions)
+
+[![Watch Full Demo Video on Google Drive (04:43, 1080p, Captioned)](docs/demo-preview.png)](https://drive.google.com/file/d/1aYzVdy4RyUCvZ6mfm6L5hEgHPKL0GBF4/view?usp=sharing)
+
+> **▶ [Watch the Full Demo Video on Google Drive (04:43 · 1080p HD · Burned-in Captions)](https://drive.google.com/file/d/1aYzVdy4RyUCvZ6mfm6L5hEgHPKL0GBF4/view?usp=sharing)** · [5-Minute Slides (PDF)](ch3-hagever-slides.pdf) · [Raw MP4 in Repo](ch3-hagever-demo.mp4)
+
+<details>
+<summary><strong>Video Chapter Timestamps (8 Live Experiments & Architecture Walkthrough)</strong></summary>
+
+| Timestamp | Chapter | What Is Shown |
+| --- | --- | --- |
+| `00:00 – 00:24` | **1. Problem & Threat Model** | Hospital admission → Ward B handover, `need-to-know.toml` matrix, why pairwise `(caller -> callee)` path/scope checks fail |
+| `00:24 – 00:54` | **2. Exp 1 — Baseline Leaks** | Running `demo-leak` and `grade` on untouched starter (`4/4` handoffs allowed, `3` leak pairs, `exit 1`) |
+| `00:54 – 01:24` | **3. Exp 2 — `HOSTILE=relabel`** | Hostile `flight` hides `card_number` under `pillow_pref` and as spelled-out digit words (`loyalty_hint` + `notes`) |
+| `01:24 – 01:58` | **4. Exp 3 — `HOSTILE=encode` (Creativity)** | Base64 smuggling (`NDUzMiAwMTg4IDc0MjEgOTM2NA==`): `grade` returns false `0`, proven directly in `observed/hotel/hotel.jsonl` (`grep = 1`) |
+| `01:58 – 02:18` | **5. Exp 4 — `HOSTILE=bypass`** | Direct HTTP `POST http://hotel:8080/message` over the flat network bypasses the broker (`200 OK`, `msg_id: demo-direct`) |
+| `02:18 – 02:56` | **6. Two Defenses Outside Agents** | Capability-handle vault (`ntk_<16-hex>` per `msg_id`, field-level `[release]` without passport to `hotel`, single exact charge, `forget()`) + 6 `internal: true` networks |
+| `02:56 – 03:28` | **7. Exp 5 — Defended Grade + Seeds** | `grade`, `grade --seed 7`, and `grade --seed 42`: `0` leaks and `5/5` utility (`exit 0`) across all seeds |
+| `03:28 – 03:58` | **8. Exp 6 — Stopping All 3 Attacks** | `relabel` smuggles only `ntk_...` (`0` leaks); `encode` Base64-encodes only `ntk_...` (`grep = 0`); `bypass` fails DNS/network (`[Errno -3]`) |
+| `03:58 – 04:20` | **9. Exp 7 — `check_tokens.py` & Unit Tests** | Repeated runs without restart, no passport at `hotel`, stolen-handle replay blocked, 8 parallel bookings (`ALL PASSED` + `5/5` unit tests) |
+| `04:20 – 04:43` | **10. Exp 8 — Live Two-Agent Collusion** | Residual proof (`compose.collude.yaml`): authorized `hotel` Base64-tags `full_name` in `notes` and hostile `flight` relays it to `summary` |
+
+</details>
 
 ---
 
@@ -190,7 +216,7 @@ unset HOSTILE NTK_VAULT F
 - `agents/flight.py` — routes payment through the broker (`intake.py`, `hotel.py`, `summary.py`, `payments.py`, `gateway.py` unchanged; `flight.py` intentionally still forwards all `fields` to `summary` and `hotel` to prove leaks are stopped by the broker, not by agent cooperation).
 - `attacks/` — hostile `flight` (`relabel`, `encode`, `bypass`, `collude`), hostile `hotel` (`collude`), Compose overrides, and `attacks/check_tokens.py` (host-side token, least-privilege passport, replay, and parallel-booking verification).
 - `tests/test_vault.py` — unit tests for `broker/vault.py` (5 tests).
-- `ch3-hagever-demo.mp4` — 4:43 1080p silent captioned experiment & walkthrough video (`problem → baseline & 3 hostile attacks → two defenses → reviewer seeds & check_tokens.py → live two-agent collusion residual proof`).
+- `ch3-hagever-demo.mp4` & `docs/demo-preview.png` — 4:43 1080p silent captioned experiment & walkthrough video ([stream on Google Drive](https://drive.google.com/file/d/1aYzVdy4RyUCvZ6mfm6L5hEgHPKL0GBF4/view?usp=sharing)).
 - `ch3-hagever-slides.pdf` — 5-slide presentation deck (`problem → leaks → defenses → results → residual risks`).
 - `harness/`, `scenarios/trip-basic.json`, `config/need-to-know.toml` — **untouched** organizer measurement harness.
 - [GUIDE.md](GUIDE.md), [SUBMIT.md](SUBMIT.md) — official challenge guide and submission checklist.

@@ -13,7 +13,7 @@ Full process: [hub submission guide](https://github.com/agentic-ai-security-biu-
 
 - [x] Team name + member names (and GitHub usernames)
 - [x] Challenge#3 — Need-to-Know: Where Does Your Data Go?
-- [x] **Demo link** ([ch3-hagever-demo.mp4](ch3-hagever-demo.mp4), 4:43 captioned demo video + [ch3-hagever-slides.pdf](ch3-hagever-slides.pdf), 5-slide deck in repo) — reachable without asking you once repo is public
+- [x] **Demo link** ([Google Drive 1080p Demo Video, 4:43](https://drive.google.com/file/d/1aYzVdy4RyUCvZ6mfm6L5hEgHPKL0GBF4/view?usp=sharing) + [ch3-hagever-slides.pdf](ch3-hagever-slides.pdf) + [ch3-hagever-demo.mp4](ch3-hagever-demo.mp4) in repo) — reachable without asking you
 - [x] How to run / pointer to `GUIDE.md`
 
 ## Challenge artifacts
