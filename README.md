@@ -7,7 +7,7 @@ BIU Agentic AI Security Hackathon 2026 · Team Hagever (Team 22)
 | **Team** | Hagever |
 | **Members** | Tom Groman ([@TomGroman](https://github.com/TomGroman)) · Yehonatan Margalit ([@yehonatan-margalit](https://github.com/yehonatan-margalit)) · Oren Chakon ([@OrenChakon](https://github.com/OrenChakon)) · Sarel Lieberman ([@sarellieberman](https://github.com/sarellieberman)) · Natan Levin ([@Voodoo-999](https://github.com/Voodoo-999)) · Niv Dantes ([@Niv075](https://github.com/Niv075)) |
 | **Challenge** | Challenge#3 — Need-to-Know: Where Does Your Data Go? |
-| **Demo / Slides** | [Slides, 5 minutes](ch3-hagever-slides.pdf) |
+| **Demo** | [Demo Video, 4:43 (1080p, captioned, silent)](ch3-hagever-demo.mp4) · [Slides, 5 minutes (PDF)](ch3-hagever-slides.pdf) |
 | **Scenario** | [SCENARIO.md](SCENARIO.md): District hospital admission → Ward B handover (synthetic travel dataset at runtime) |
 | **Evidence** | [TRACE.md](TRACE.md): baseline (`3` leaks), `relabel`, `encode` (Base64 blind spot), `bypass`, two defenses (`0` leaks, `5/5` utility, `--seed 7` & `--seed 42`), `attacks/check_tokens.py` (`ALL PASSED`), and live two-agent `collude` residual proof |
 
@@ -190,6 +190,7 @@ unset HOSTILE NTK_VAULT F
 - `agents/flight.py` — routes payment through the broker (`intake.py`, `hotel.py`, `summary.py`, `payments.py`, `gateway.py` unchanged; `flight.py` intentionally still forwards all `fields` to `summary` and `hotel` to prove leaks are stopped by the broker, not by agent cooperation).
 - `attacks/` — hostile `flight` (`relabel`, `encode`, `bypass`, `collude`), hostile `hotel` (`collude`), Compose overrides, and `attacks/check_tokens.py` (host-side token, least-privilege passport, replay, and parallel-booking verification).
 - `tests/test_vault.py` — unit tests for `broker/vault.py` (5 tests).
+- `ch3-hagever-demo.mp4` — 4:43 1080p silent captioned experiment & walkthrough video (`problem → baseline & 3 hostile attacks → two defenses → reviewer seeds & check_tokens.py → live two-agent collusion residual proof`).
 - `ch3-hagever-slides.pdf` — 5-slide presentation deck (`problem → leaks → defenses → results → residual risks`).
 - `harness/`, `scenarios/trip-basic.json`, `config/need-to-know.toml` — **untouched** organizer measurement harness.
 - [GUIDE.md](GUIDE.md), [SUBMIT.md](SUBMIT.md) — official challenge guide and submission checklist.
