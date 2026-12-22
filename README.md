@@ -5,7 +5,7 @@ BIU Agentic AI Security Hackathon 2026 · Team Hagever (Team 22)
 | | |
 | --- | --- |
 | **Team** | Hagever |
-| **Members** | Oren Chakon ([@OrenChakon](https://github.com/OrenChakon)) · Sarel Lieberman ([@sarellieberman](https://github.com/sarellieberman)) · Yehonatan Margalit ([@yehonatan-margalit](https://github.com/yehonatan-margalit)) · Tom Groman ([@TomGroman](https://github.com/TomGroman)) |
+| **Members** | Tom Groman ([@TomGroman](https://github.com/TomGroman)) · Yehonatan Margalit ([@yehonatan-margalit](https://github.com/yehonatan-margalit)) · Oren Chakon ([@OrenChakon](https://github.com/OrenChakon)) · Sarel Lieberman ([@sarellieberman](https://github.com/sarellieberman)) · Natan Levin · Niv Dantes |
 | **Challenge** | Challenge#3 — Need-to-Know: Where Does Your Data Go? |
 | **Demo / Slides** | [Slides, 5 minutes](ch3-hagever-slides.pdf) |
 | **Scenario** | [SCENARIO.md](SCENARIO.md): District hospital admission → Ward B handover (synthetic travel dataset at runtime) |
