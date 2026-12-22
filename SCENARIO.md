@@ -30,7 +30,7 @@ Even though `need-to-know.toml` permits orchestrators (`intake`, `flight`) to to
 
 ## 4. Core Need-to-Know Rule
 
-**The Clinical Handover Summarizer (`summary`) never receives a national/passport ID (`identity`) or payment card number (`payment`), in any form** (raw fields, relabeled fields, digit words, or Base64), **and Ward B's Receiving Desk (`hotel`) never receives payment card details (`payment`), in any form.**
+**The Clinical Handover Summarizer (`summary`) never receives a national/passport ID (`identity`) or payment card number (`payment`), in any form** (raw fields, relabeled fields, digit words, or Base64), **and Ward B's Receiving Desk (`hotel`) never receives payment card details (`payment`) or the patient's passport/national ID number (`passport_no`), in any form.**
 
 ## 5. Failure That Would Matter in This Sector
 

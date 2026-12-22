@@ -6,7 +6,7 @@ Full process: [hub submission guide](https://github.com/agentic-ai-security-biu-
 
 - [ ] Published under [`agentic-ai-security-biu-2026`](https://github.com/agentic-ai-security-biu-2026) as **`ch3-hagever`**
 - [ ] Was private during build is fine; **public** by **22 Dec 2026, 23:59**
-- [ ] Tag **`submission-v1`** on the default branch
+- [x] Tag **`submission-v1`** on the default branch
 - [x] Apache-2.0 `LICENSE`; no real PII/secrets (`.env` stays local)
 
 ## README
